@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MindFlow</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f2f5;height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+
+/* ── Toolbar ── */
+#toolbar{background:#fff;border-bottom:1px solid #e2e5ea;padding:6px 12px;display:flex;align-items:center;gap:6px;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,.08);flex-shrink:0}
+.logo{font-size:16px;font-weight:700;color:#5b57d1;margin-right:8px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.tb-sep{width:1px;height:24px;background:#e2e5ea;margin:0 4px;flex-shrink:0}
+.tb-btn{display:flex;align-items:center;gap:4px;padding:5px 10px;border:1px solid transparent;background:transparent;border-radius:6px;cursor:pointer;font-size:12.5px;color:#444;font-family:inherit;transition:all .12s;white-space:nowrap;flex-shrink:0}
+.tb-btn:hover{background:#f0f0f7;border-color:#d0cfee}
+.tb-btn.active{background:#5b57d1;color:#fff;border-color:#5b57d1}
+.tb-btn.active:hover{background:#4e4abc}
+.tb-btn.red{color:#d14545}.tb-btn.red:hover{background:#fff0f0;border-color:#f0c0c0}
+.tb-btn svg{width:14px;height:14px;flex-shrink:0}
+
+/* ── Layout ── */
+#main{display:flex;flex:1;overflow:hidden;position:relative}
+
+/* ── Sidebar ── */
+#sidebar{width:172px;background:#fff;border-right:1px solid #e2e5ea;padding:10px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;flex-shrink:0;z-index:10}
+.sb-title{font-size:10px;font-weight:600;color:#999;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.shape-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sh-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border:1.5px solid #e2e5ea;border-radius:7px;cursor:pointer;font-size:10.5px;color:#555;background:#fff;transition:all .12s;font-family:inherit}
+.sh-btn:hover{border-color:#b0aee8;background:#f5f5fc}
+.sh-btn.active{border-color:#5b57d1;background:#f0effc;color:#5b57d1}
+.sh-btn svg{width:38px;height:24px}
+.color-grid{display:flex;flex-wrap:wrap;gap:5px}
+.cs{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .12s;flex-shrink:0}
+.cs:hover{transform:scale(1.15)}
+.cs.active{border-color:#333;transform:scale(1.2)}
+.edge-btns{display:flex;flex-direction:column;gap:4px}
+.edge-btn{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1.5px solid #e2e5ea;border-radius:6px;cursor:pointer;font-size:11px;color:#555;background:#fff;transition:all .12s;font-family:inherit}
+.edge-btn:hover{border-color:#b0aee8;background:#f5f5fc}
+.edge-btn.active{border-color:#5b57d1;background:#f0effc;color:#5b57d1}
+.edge-btn svg{width:44px;height:18px;flex-shrink:0}
+#sidebar-flowchart{display:none}
+
+/* ── Canvas ── */
+#canvas-wrap{flex:1;overflow:hidden;position:relative;background:white;background-image:radial-gradient(#d4d4e2 1.2px,transparent 1.2px);background-size:22px 22px}
+#canvas{width:100%;height:100%;display:block}
+
+/* ── Node editor ── */
+#ned{position:fixed;display:none;z-index:500}
+#ned textarea{border:2px solid #5b57d1;border-radius:6px;padding:5px 8px;font-size:13px;font-family:inherit;resize:none;background:#fff;box-shadow:0 3px 14px rgba(91,87,209,.3);outline:none;text-align:center;line-height:1.4}
+
+/* ── Context menu ── */
+#ctxmenu{position:fixed;background:#fff;border:1px solid #e2e5ea;border-radius:9px;box-shadow:0 6px 24px rgba(0,0,0,.14);padding:5px;z-index:1000;display:none;min-width:160px}
+.ctx-i{padding:7px 12px;cursor:pointer;border-radius:5px;font-size:12.5px;color:#333;display:flex;align-items:center;gap:8px;font-family:inherit}
+.ctx-i:hover{background:#f5f5f5}
+.ctx-i.red{color:#d14545}
+.ctx-sep{height:1px;background:#eee;margin:4px 0}
+
+/* ── Status bar ── */
+#statusbar{background:#fff;border-top:1px solid #e2e5ea;padding:3px 14px;font-size:10.5px;color:#999;display:flex;gap:16px;flex-shrink:0}
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <span class="logo">
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="10" cy="10" r="3" fill="#5b57d1"/><circle cx="3" cy="5" r="2" fill="#9896e8"/><circle cx="17" cy="5" r="2" fill="#9896e8"/><circle cx="3" cy="15" r="2" fill="#9896e8"/><circle cx="17" cy="15" r="2" fill="#9896e8"/><line x1="10" y1="10" x2="3" y2="5" stroke="#9896e8" stroke-width="1.5"/><line x1="10" y1="10" x2="17" y2="5" stroke="#9896e8" stroke-width="1.5"/><line x1="10" y1="10" x2="3" y2="15" stroke="#9896e8" stroke-width="1.5"/><line x1="10" y1="10" x2="17" y2="15" stroke="#9896e8" stroke-width="1.5"/></svg>
+    MindFlow
+  </span>
+  <div class="tb-sep"></div>
+  <button class="tb-btn active" id="btn-mm" onclick="setMode('mindmap')">🧠 Mind Map</button>
+  <button class="tb-btn" id="btn-fc" onclick="setMode('flowchart')">⬡ Flowchart</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn active" id="tool-select" onclick="setTool('select')" title="Select [V]">
+    <svg viewBox="0 0 14 14" fill="none"><path d="M2 2l4.5 10 2-4 4 2L2 2z" fill="currentColor"/></svg> Select
+  </button>
+  <button class="tb-btn" id="tool-connect" onclick="setTool('connect')" title="Connect [C]">
+    <svg viewBox="0 0 14 14" fill="none"><circle cx="3" cy="7" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="11" cy="7" r="2" stroke="currentColor" stroke-width="1.5"/><line x1="5" y1="7" x2="9" y2="7" stroke="currentColor" stroke-width="1.5"/></svg> Connect
+  </button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="autoLayout()" title="Auto layout [L]">
+    <svg viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="4" height="3" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="1" y="10" width="4" height="3" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="5.5" width="4" height="3" rx="1" stroke="currentColor" stroke-width="1.3"/><line x1="5" y1="2.5" x2="9" y2="7" stroke="currentColor" stroke-width="1.2"/><line x1="5" y1="11.5" x2="9" y2="7" stroke="currentColor" stroke-width="1.2"/></svg> Layout
+  </button>
+  <button class="tb-btn" onclick="fitView()" title="Fit view [F]">⊞ Fit</button>
+  <button class="tb-btn" onclick="zoomOut()">−</button>
+  <button class="tb-btn" id="zoom-label" onclick="resetZoom()" style="min-width:46px">100%</button>
+  <button class="tb-btn" onclick="zoomIn()">+</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="newDiagram()">New</button>
+  <button class="tb-btn" onclick="saveDiagram()">💾 Save</button>
+  <button class="tb-btn" onclick="loadDiagram()">📂 Open</button>
+  <button class="tb-btn" onclick="exportPNG()">⬇ PNG</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="undo()" title="Undo [Ctrl+Z]">↩ Undo</button>
+  <button class="tb-btn" onclick="redo()" title="Redo [Ctrl+Y]">↪ Redo</button>
+  <button class="tb-btn red" onclick="deleteSelected()" title="Delete [Del]">🗑 Delete</button>
+</div>
+
+<div id="main">
+  <div id="sidebar">
+    <div>
+      <div class="sb-title">Shape</div>
+      <div class="shape-grid" id="shape-grid"></div>
+    </div>
+    <div>
+      <div class="sb-title">Color</div>
+      <div class="color-grid" id="color-grid"></div>
+    </div>
+    <div id="sidebar-flowchart">
+      <div class="sb-title">Edge Style</div>
+      <div class="edge-btns">
+        <button class="edge-btn active" id="eb-curved" onclick="setEdgeStyle('curved')">
+          <svg viewBox="0 0 44 18" fill="none"><path d="M4 9 C14 2 30 2 40 9" stroke="currentColor" stroke-width="1.8"/><polygon points="37,7 40,9 37,11" fill="currentColor"/></svg>Curved
+        </button>
+        <button class="edge-btn" id="eb-straight" onclick="setEdgeStyle('straight')">
+          <svg viewBox="0 0 44 18" fill="none"><line x1="4" y1="9" x2="40" y2="9" stroke="currentColor" stroke-width="1.8"/><polygon points="37,7 40,9 37,11" fill="currentColor"/></svg>Straight
+        </button>
+        <button class="edge-btn" id="eb-elbow" onclick="setEdgeStyle('elbow')">
+          <svg viewBox="0 0 44 18" fill="none"><polyline points="4,14 22,14 22,4 40,4" stroke="currentColor" stroke-width="1.8" fill="none"/><polygon points="37,2 40,4 37,6" fill="currentColor"/></svg>Elbow
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+      <defs id="svg-defs">
+        <!-- Arrow markers injected by JS -->
+      </defs>
+      <g id="vp">
+        <g id="layer-edges"></g>
+        <g id="layer-nodes"></g>
+      </g>
+      <g id="layer-overlay"></g>
+    </svg>
+  </div>
+</div>
+
+<div id="statusbar">
+  <span id="sb-nodes">Nodes: 0</span>
+  <span id="sb-edges">Edges: 0</span>
+  <span id="sb-zoom">Zoom: 100%</span>
+  <span id="sb-hint">Double-click canvas to add · Drag nodes to move · Space+drag to pan · Scroll to zoom</span>
+</div>
+
+<div id="ctxmenu">
+  <div class="ctx-i" id="ctx-edit" onclick="ctxEdit()">✏️ Edit label</div>
+  <div class="ctx-i" id="ctx-child" onclick="ctxAddChild()">➕ Add child</div>
+  <div class="ctx-i" id="ctx-dup" onclick="ctxDuplicate()">⧉ Duplicate</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-i red" onclick="ctxDelete()">🗑 Delete</div>
+</div>
+
+<div id="ned"><textarea id="ned-ta" rows="2"></textarea></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════════════════════
+const SHAPES = [
+  {id:'pill',     label:'Topic',    path:'<rect x="-19" y="-11" width="38" height="22" rx="11" fill="#5b57d1"/>'},
+  {id:'rect',     label:'Process',  path:'<rect x="-19" y="-11" width="38" height="22" rx="3" fill="none" stroke="#555" stroke-width="1.8"/>'},
+  {id:'rounded',  label:'Rounded',  path:'<rect x="-19" y="-11" width="38" height="22" rx="8" fill="none" stroke="#555" stroke-width="1.8"/>'},
+  {id:'diamond',  label:'Decision', path:'<polygon points="0,-11 19,0 0,11 -19,0" fill="none" stroke="#555" stroke-width="1.8"/>'},
+  {id:'oval',     label:'Terminal', path:'<ellipse cx="0" cy="0" rx="19" ry="11" fill="none" stroke="#555" stroke-width="1.8"/>'},
+  {id:'cylinder', label:'Database', path:'<rect x="-19" y="-8" width="38" height="19" fill="none" stroke="#555" stroke-width="1.8"/><ellipse cx="0" cy="-8" rx="19" ry="5" fill="none" stroke="#555" stroke-width="1.8"/><ellipse cx="0" cy="11" rx="19" ry="5" fill="none" stroke="#555" stroke-width="1.8"/>'},
+];
+
+const PALETTE = [
+  '#5b57d1','#e85d75','#f5a623','#27ae60','#2980b9',
+  '#8e44ad','#16a085','#c0392b','#e67e22','#3498db',
+  '#1abc9c','#9b59b6','#f39c12','#2ecc71','#e74c3c',
+  '#34495e','#7f8c8d','#95a5a6','#ecf0f1','#ffffff',
+];
+
+// Node default dimensions by shape
+const SZ = {
+  pill:     {w:130, h:40},
+  rect:     {w:130, h:44},
+  rounded:  {w:130, h:44},
+  diamond:  {w:130, h:74},
+  oval:     {w:140, h:52},
+  cylinder: {w:130, h:60},
+};
+
+const EDGE_COLORS = [
+  '#aaa','#5b57d1','#e85d75','#27ae60','#2980b9',
+  '#f5a623','#8e44ad','#16a085','#34495e','#000',
+];
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let S = {
+  mode: 'mindmap',
+  tool: 'select',
+  nodes: [],
+  edges: [],
+  nextId: 1,
+  selected: new Set(),
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  curShape: 'pill',
+  curColor: '#5b57d1',
+  curEdgeStyle: 'curved',
+  histUndo: [],
+  histRedo: [],
+};
+
+// ═══════════════════════════════════════════════════════════════
+// GEOMETRY
+// ═══════════════════════════════════════════════════════════════
+function nodeSize(n) { return SZ[n.shape] || SZ.rect; }
+
+function screenToCanvas(sx, sy) {
+  const r = cWrap.getBoundingClientRect();
+  return { x:(sx - r.left - S.panX)/S.zoom, y:(sy - r.top - S.panY)/S.zoom };
+}
+function canvasToScreen(cx, cy) {
+  const r = cWrap.getBoundingClientRect();
+  return { x:cx*S.zoom + S.panX + r.left, y:cy*S.zoom + S.panY + r.top };
+}
+
+function nodeAt(cx, cy) {
+  for (let i = S.nodes.length-1; i >= 0; i--) {
+    const n = S.nodes[i];
+    const {w,h} = nodeSize(n);
+    const dx = cx - n.x, dy = cy - n.y;
+    if (n.shape === 'diamond') {
+      if (Math.abs(dx)/(w/2) + Math.abs(dy)/(h/2) <= 1) return n;
+    } else if (n.shape === 'oval' || n.shape === 'pill') {
+      if ((dx/(w/2))**2 + (dy/(h/2))**2 <= 1) return n;
+    } else {
+      if (Math.abs(dx) <= w/2 && Math.abs(dy) <= h/2) return n;
+    }
+  }
+  return null;
+}
+
+// Compute where an edge from (ox,oy) hits node boundary
+function borderPt(n, ox, oy) {
+  const dx = ox - n.x, dy = oy - n.y;
+  if (Math.abs(dx) < .01 && Math.abs(dy) < .01) return {x:n.x, y:n.y - nodeSize(n).h/2};
+  const {w,h} = nodeSize(n);
+  const hw = w/2, hh = h/2;
+
+  if (n.shape === 'diamond') {
+    const t = 1 / (Math.abs(dx)/hw + Math.abs(dy)/hh);
+    return {x: n.x + dx*t, y: n.y + dy*t};
+  }
+  if (n.shape === 'oval' || n.shape === 'pill') {
+    const len = Math.sqrt((dx/hw)**2 + (dy/hh)**2);
+    return {x: n.x + (dx/hw)/len*hw, y: n.y + (dy/hh)/len*hh};
+  }
+  // rect-ish: AABB clip
+  const slope = dy/dx;
+  let bx, by;
+  if (Math.abs(slope) <= hh/hw) {
+    bx = dx > 0 ? hw : -hw;
+    by = bx * slope;
+  } else {
+    by = dy > 0 ? hh : -hh;
+    bx = by / slope;
+  }
+  return {x: n.x+bx, y: n.y+by};
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ARROW MARKERS
+// ═══════════════════════════════════════════════════════════════
+function initMarkers() {
+  const defs = document.getElementById('svg-defs');
+  const colors = [...EDGE_COLORS, '#5b57d1'];
+  const unique = [...new Set(colors)];
+  unique.forEach(c => {
+    const hex = c.replace('#','');
+    const m = document.createElementNS('http://www.w3.org/2000/svg','marker');
+    m.setAttribute('id',`arr-${hex}`);
+    m.setAttribute('markerWidth','10');
+    m.setAttribute('markerHeight','7');
+    m.setAttribute('refX','9');
+    m.setAttribute('refY','3.5');
+    m.setAttribute('orient','auto');
+    const p = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    p.setAttribute('points','0 0,10 3.5,0 7');
+    p.setAttribute('fill',c);
+    m.appendChild(p);
+    defs.appendChild(m);
+  });
+}
+function markerUrl(color) {
+  return `url(#arr-${color.replace('#','')})`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════════════════
+function snap() {
+  return JSON.stringify({nodes:S.nodes, edges:S.edges, nextId:S.nextId});
+}
+function pushUndo() {
+  S.histUndo.push(snap());
+  if (S.histUndo.length > 60) S.histUndo.shift();
+  S.histRedo = [];
+}
+function undo() {
+  if (!S.histUndo.length) return;
+  S.histRedo.push(snap());
+  const prev = JSON.parse(S.histUndo.pop());
+  S.nodes = prev.nodes; S.edges = prev.edges; S.nextId = prev.nextId;
+  S.selected = new Set();
+  render();
+}
+function redo() {
+  if (!S.histRedo.length) return;
+  S.histUndo.push(snap());
+  const next = JSON.parse(S.histRedo.pop());
+  S.nodes = next.nodes; S.edges = next.edges; S.nextId = next.nextId;
+  S.selected = new Set();
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// NODE / EDGE CREATION
+// ═══════════════════════════════════════════════════════════════
+function mkNode(x, y, text, shape, color) {
+  const n = {id:S.nextId++, x, y, text:text||'New Node', shape:shape||S.curShape, color:color||S.curColor};
+  S.nodes.push(n);
+  return n.id;
+}
+function mkEdge(fromId, toId) {
+  if (S.edges.find(e=>e.from===fromId&&e.to===toId)) return null;
+  const e = {id:S.nextId++, from:fromId, to:toId, label:'', style:S.curEdgeStyle, color:'#aaa'};
+  S.edges.push(e);
+  return e.id;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════
+const svg    = document.getElementById('canvas');
+const vp     = document.getElementById('vp');
+const lEdges = document.getElementById('layer-edges');
+const lNodes = document.getElementById('layer-nodes');
+const lOver  = document.getElementById('layer-overlay');
+const cWrap  = document.getElementById('canvas-wrap');
+
+function applyVP() {
+  vp.setAttribute('transform',`translate(${S.panX},${S.panY}) scale(${S.zoom})`);
+}
+
+function render() {
+  renderEdges();
+  renderNodes();
+  applyVP();
+  updateStatus();
+}
+
+// ── Edge rendering ──────────────────────────────────────────────
+function edgePath(p1, p2, style) {
+  const dx = p2.x-p1.x, dy = p2.y-p1.y;
+  if (style==='straight') return `M${p1.x},${p1.y}L${p2.x},${p2.y}`;
+  if (style==='elbow') {
+    const mx=(p1.x+p2.x)/2;
+    return `M${p1.x},${p1.y}L${mx},${p1.y}L${mx},${p2.y}L${p2.x},${p2.y}`;
+  }
+  // curved
+  const cx1=p1.x+dx*.45, cy1=p1.y, cx2=p2.x-dx*.45, cy2=p2.y;
+  return `M${p1.x},${p1.y}C${cx1},${cy1} ${cx2},${cy2} ${p2.x},${p2.y}`;
+}
+
+function renderEdges() {
+  lEdges.innerHTML='';
+  for (const e of S.edges) {
+    const fn = S.nodes.find(n=>n.id===e.from);
+    const tn = S.nodes.find(n=>n.id===e.to);
+    if (!fn||!tn) continue;
+    const p1 = borderPt(fn, tn.x, tn.y);
+    const p2 = borderPt(tn, fn.x, fn.y);
+    const sel = S.selected.has(e.id);
+    const col = sel ? '#5b57d1' : (e.color||'#aaa');
+    const d = edgePath(p1, p2, e.style||'curved');
+
+    const g = svgEl('g');
+    // Hit area
+    const hit = svgEl('path');
+    hit.setAttribute('d',d); hit.setAttribute('stroke','transparent');
+    hit.setAttribute('stroke-width','12'); hit.setAttribute('fill','none');
+    hit.style.cursor='pointer';
+    hit.addEventListener('click', ev=>{ev.stopPropagation(); selectEdge(e.id,ev);});
+
+    const path = svgEl('path');
+    path.setAttribute('d',d);
+    path.setAttribute('stroke',col);
+    path.setAttribute('stroke-width', sel?2.5:1.8);
+    path.setAttribute('fill','none');
+    path.setAttribute('marker-end', markerUrl(col));
+    if (sel) path.setAttribute('stroke-dasharray','');
+
+    g.appendChild(hit); g.appendChild(path);
+
+    if (e.label) {
+      const mid = {x:(p1.x+p2.x)/2, y:(p1.y+p2.y)/2};
+      const txt = svgEl('text');
+      txt.setAttribute('x',mid.x); txt.setAttribute('y',mid.y-7);
+      txt.setAttribute('text-anchor','middle');
+      txt.setAttribute('font-size','11'); txt.setAttribute('fill','#666');
+      txt.setAttribute('font-family','-apple-system,sans-serif');
+      txt.textContent=e.label;
+      g.appendChild(txt);
+    }
+    lEdges.appendChild(g);
+  }
+}
+
+// ── Node rendering ──────────────────────────────────────────────
+function svgEl(tag) { return document.createElementNS('http://www.w3.org/2000/svg',tag); }
+
+function renderNodes() {
+  lNodes.innerHTML='';
+  for (const n of S.nodes) renderNode(n);
+}
+
+function renderNode(n) {
+  const sel = S.selected.has(n.id);
+  const {w,h} = nodeSize(n);
+  const hw=w/2, hh=h/2;
+  const col = n.color||'#5b57d1';
+
+  const g = svgEl('g');
+  g.setAttribute('transform',`translate(${n.x},${n.y})`);
+  g.setAttribute('data-nid', n.id);
+  g.style.cursor = S.tool==='connect' ? 'crosshair' : 'move';
+
+  // Selection ring
+  if (sel) {
+    const ring = svgEl('rect');
+    ring.setAttribute('x',-hw-5); ring.setAttribute('y',-hh-5);
+    ring.setAttribute('width',w+10); ring.setAttribute('height',h+10);
+    ring.setAttribute('rx',8); ring.setAttribute('fill','none');
+    ring.setAttribute('stroke','#5b57d1'); ring.setAttribute('stroke-width','2');
+    ring.setAttribute('stroke-dasharray','5 3'); ring.setAttribute('opacity','.8');
+    ring.setAttribute('pointer-events','none');
+    g.appendChild(ring);
+  }
+
+  // Shape
+  const isFilled = n.shape==='pill';
+  const fillCol  = isFilled ? col : col+'18';
+  const strokeCol = isFilled ? 'none' : col;
+  const textCol   = isFilled ? '#fff' : col;
+
+  let shapeEl;
+  if (n.shape==='pill' || n.shape==='rounded') {
+    shapeEl = svgEl('rect');
+    const rx = n.shape==='pill' ? hh : 9;
+    shapeEl.setAttribute('x',-hw); shapeEl.setAttribute('y',-hh);
+    shapeEl.setAttribute('width',w); shapeEl.setAttribute('height',h);
+    shapeEl.setAttribute('rx',rx); shapeEl.setAttribute('ry',rx);
+    shapeEl.setAttribute('fill',fillCol); shapeEl.setAttribute('stroke',strokeCol);
+    shapeEl.setAttribute('stroke-width','2');
+  } else if (n.shape==='rect') {
+    shapeEl = svgEl('rect');
+    shapeEl.setAttribute('x',-hw); shapeEl.setAttribute('y',-hh);
+    shapeEl.setAttribute('width',w); shapeEl.setAttribute('height',h);
+    shapeEl.setAttribute('rx',4);
+    shapeEl.setAttribute('fill',fillCol); shapeEl.setAttribute('stroke',strokeCol);
+    shapeEl.setAttribute('stroke-width','2');
+  } else if (n.shape==='diamond') {
+    shapeEl = svgEl('polygon');
+    shapeEl.setAttribute('points',`0,${-hh} ${hw},0 0,${hh} ${-hw},0`);
+    shapeEl.setAttribute('fill',fillCol); shapeEl.setAttribute('stroke',strokeCol);
+    shapeEl.setAttribute('stroke-width','2');
+  } else if (n.shape==='oval') {
+    shapeEl = svgEl('ellipse');
+    shapeEl.setAttribute('cx',0); shapeEl.setAttribute('cy',0);
+    shapeEl.setAttribute('rx',hw); shapeEl.setAttribute('ry',hh);
+    shapeEl.setAttribute('fill',fillCol); shapeEl.setAttribute('stroke',strokeCol);
+    shapeEl.setAttribute('stroke-width','2');
+  } else if (n.shape==='cylinder') {
+    const cg = svgEl('g');
+    const ey = 8;
+    const body = svgEl('rect');
+    body.setAttribute('x',-hw); body.setAttribute('y',-hh+ey);
+    body.setAttribute('width',w); body.setAttribute('height',h-ey);
+    body.setAttribute('fill',fillCol); body.setAttribute('stroke',strokeCol); body.setAttribute('stroke-width','2');
+    const top = svgEl('ellipse');
+    top.setAttribute('cx',0); top.setAttribute('cy',-hh+ey);
+    top.setAttribute('rx',hw); top.setAttribute('ry',ey);
+    top.setAttribute('fill',col+'30'); top.setAttribute('stroke',strokeCol); top.setAttribute('stroke-width','2');
+    const bot = svgEl('ellipse');
+    bot.setAttribute('cx',0); bot.setAttribute('cy',hh);
+    bot.setAttribute('rx',hw); bot.setAttribute('ry',ey);
+    bot.setAttribute('fill',fillCol); bot.setAttribute('stroke','none');
+    cg.appendChild(body); cg.appendChild(top); cg.appendChild(bot);
+    shapeEl = cg;
+  }
+  g.appendChild(shapeEl);
+
+  // Text (word-wrap via tspan)
+  const words = n.text.split(' ');
+  const maxChars = Math.floor(w/8.5);
+  const lines = [];
+  let cur = '';
+  for (const w_ of words) {
+    const cand = cur ? cur+' '+w_ : w_;
+    if (cand.length > maxChars && cur) { lines.push(cur); cur = w_; }
+    else cur = cand;
+  }
+  if (cur) lines.push(cur);
+
+  const tEl = svgEl('text');
+  tEl.setAttribute('text-anchor','middle');
+  tEl.setAttribute('dominant-baseline','middle');
+  tEl.setAttribute('font-size','13');
+  tEl.setAttribute('font-weight','500');
+  tEl.setAttribute('font-family','-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif');
+  tEl.setAttribute('fill', textCol);
+  tEl.setAttribute('pointer-events','none');
+  const lineH = 15, yStart = -((lines.length-1)*lineH)/2;
+  lines.forEach((l,i) => {
+    const ts = svgEl('tspan');
+    ts.setAttribute('x',0); ts.setAttribute('y', n.shape==='cylinder' ? -8 + yStart+i*lineH : yStart+i*lineH);
+    ts.textContent = l;
+    tEl.appendChild(ts);
+  });
+  g.appendChild(tEl);
+
+  // Connection handles (shown on hover)
+  const handles = [{x:0,y:-hh},{x:0,y:hh},{x:-hw,y:0},{x:hw,y:0}];
+  const hg = svgEl('g'); hg.style.opacity='0';
+  handles.forEach(p => {
+    const c = svgEl('circle');
+    c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',5);
+    c.setAttribute('fill','#5b57d1'); c.setAttribute('stroke','#fff'); c.setAttribute('stroke-width','2');
+    c.style.cursor='crosshair';
+    hg.appendChild(c);
+  });
+  g.appendChild(hg);
+
+  g.addEventListener('mouseenter', ()=>{ hg.style.opacity='1'; });
+  g.addEventListener('mouseleave', ()=>{ hg.style.opacity='0'; });
+  g.addEventListener('mousedown',  e=>onNodeDown(e, n.id));
+  g.addEventListener('dblclick',   e=>{ e.stopPropagation(); startEdit(n.id); });
+  g.addEventListener('contextmenu',e=>{ e.preventDefault(); e.stopPropagation(); showCtx(e, n.id); });
+
+  lNodes.appendChild(g);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INTERACTIONS
+// ═══════════════════════════════════════════════════════════════
+let drag = null;
+let connecting = null;
+let panning = null;
+let spaceDown = false;
+let ghostLine = null;
+let ctxTarget = null;
+
+function onNodeDown(e, nid) {
+  e.stopPropagation();
+  if (e.button !== 0) return;
+  const pt = screenToCanvas(e.clientX, e.clientY);
+
+  if (S.tool === 'connect') {
+    connecting = {fromId: nid};
+    ghostLine = svgEl('line');
+    ghostLine.setAttribute('stroke','#5b57d1'); ghostLine.setAttribute('stroke-width','2');
+    ghostLine.setAttribute('stroke-dasharray','6 4'); ghostLine.setAttribute('pointer-events','none');
+    const fn = S.nodes.find(n=>n.id===nid);
+    ghostLine.setAttribute('x1',fn.x); ghostLine.setAttribute('y1',fn.y);
+    ghostLine.setAttribute('x2',fn.x); ghostLine.setAttribute('y2',fn.y);
+    lOver.appendChild(ghostLine);
+    return;
+  }
+
+  // Select
+  if (!e.shiftKey && !S.selected.has(nid)) S.selected = new Set([nid]);
+  else if (e.shiftKey) {
+    if (S.selected.has(nid)) S.selected.delete(nid);
+    else S.selected.add(nid);
+  } else {
+    S.selected = new Set([nid]);
+  }
+  render();
+
+  // Start drag
+  const startPositions = [...S.selected]
+    .filter(id => S.nodes.find(n=>n.id===id))
+    .map(id => { const n = S.nodes.find(n=>n.id===id); return {id, x:n.x, y:n.y}; });
+  drag = {startMouse:pt, startPositions, moved:false};
+}
+
+svg.addEventListener('mousedown', e => {
+  const isCanvas = e.target===svg || e.target===vp || e.target.closest('#layer-edges');
+  if (!isCanvas) return;
+  if (e.button===1 || (e.button===0 && spaceDown)) {
+    panning = {lastX:e.clientX, lastY:e.clientY};
+    svg.style.cursor='grabbing';
+    return;
+  }
+  if (e.button===0) { S.selected=new Set(); render(); }
+});
+
+document.addEventListener('mousemove', e => {
+  if (panning) {
+    S.panX += e.clientX - panning.lastX;
+    S.panY += e.clientY - panning.lastY;
+    panning.lastX=e.clientX; panning.lastY=e.clientY;
+    applyVP(); return;
+  }
+  if (connecting && ghostLine) {
+    const pt = screenToCanvas(e.clientX, e.clientY);
+    ghostLine.setAttribute('x2',pt.x); ghostLine.setAttribute('y2',pt.y);
+    return;
+  }
+  if (drag) {
+    const pt = screenToCanvas(e.clientX, e.clientY);
+    const dx=pt.x-drag.startMouse.x, dy=pt.y-drag.startMouse.y;
+    if (Math.abs(dx)>2||Math.abs(dy)>2) drag.moved=true;
+    drag.startPositions.forEach(sp=>{
+      const n=S.nodes.find(n=>n.id===sp.id);
+      if(n){n.x=sp.x+dx; n.y=sp.y+dy;}
+    });
+    render();
+  }
+});
+
+document.addEventListener('mouseup', e => {
+  if (panning) { panning=null; svg.style.cursor='default'; return; }
+  if (connecting) {
+    const pt = screenToCanvas(e.clientX, e.clientY);
+    const tn = nodeAt(pt.x, pt.y);
+    if (tn && tn.id !== connecting.fromId) {
+      pushUndo();
+      mkEdge(connecting.fromId, tn.id);
+      render();
+    }
+    lOver.innerHTML=''; ghostLine=null; connecting=null; return;
+  }
+  if (drag) {
+    if (drag.moved) pushUndo();
+    drag=null;
+  }
+});
+
+svg.addEventListener('dblclick', e => {
+  if (e.target !== svg && e.target !== vp) return;
+  const pt = screenToCanvas(e.clientX, e.clientY);
+  if (nodeAt(pt.x, pt.y)) return;
+  pushUndo();
+  const id = mkNode(pt.x, pt.y);
+  S.selected = new Set([id]);
+  render();
+  startEdit(id);
+});
+
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = e.deltaMode===1 ? e.deltaY*40 : e.deltaY;
+  const factor = delta < 0 ? 1.1 : 0.9;
+  const r = cWrap.getBoundingClientRect();
+  const cx = e.clientX - r.left, cy = e.clientY - r.top;
+  S.panX = cx - factor*(cx - S.panX);
+  S.panY = cy - factor*(cy - S.panY);
+  S.zoom = Math.min(Math.max(S.zoom*factor, 0.1), 6);
+  applyVP(); updateStatus();
+}, {passive:false});
+
+svg.addEventListener('contextmenu', e => { e.preventDefault(); hideCtx(); });
+document.addEventListener('click', e => {
+  if (!e.target.closest('#ctxmenu')) hideCtx();
+});
+
+// ═══════════════════════════════════════════════════════════════
+// INLINE EDITOR
+// ═══════════════════════════════════════════════════════════════
+let editId = null;
+const ned  = document.getElementById('ned');
+const nedTa= document.getElementById('ned-ta');
+
+function startEdit(nid) {
+  const n = S.nodes.find(n=>n.id===nid);
+  if (!n) return;
+  editId = nid;
+  const {w,h} = nodeSize(n);
+  const sc = canvasToScreen(n.x, n.y);
+  const rr = cWrap.getBoundingClientRect();
+  ned.style.display = 'block';
+  ned.style.left    = (sc.x - w*S.zoom/2 + rr.left) - rr.left + 'px'; // relative to viewport
+  ned.style.left    = (sc.x - w*S.zoom/2) + 'px';
+  ned.style.top     = (sc.y - h*S.zoom/2) + 'px';
+  nedTa.style.width  = (w*S.zoom+4)+'px';
+  nedTa.style.height = (h*S.zoom+4)+'px';
+  nedTa.style.fontSize = Math.max(10, 13*S.zoom)+'px';
+  nedTa.value = n.text;
+  nedTa.focus(); nedTa.select();
+  nedTa.onkeydown = ev => {
+    if (ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();commitEdit();}
+    if (ev.key==='Escape') cancelEdit();
+  };
+  nedTa.onblur = commitEdit;
+}
+function commitEdit() {
+  if (editId===null) return;
+  const n = S.nodes.find(n=>n.id===editId);
+  if (n) { pushUndo(); n.text = nedTa.value.trim()||'Node'; }
+  cancelEdit();
+}
+function cancelEdit() {
+  editId=null; ned.style.display='none';
+  nedTa.onblur=null; render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONTEXT MENU
+// ═══════════════════════════════════════════════════════════════
+const ctxMenu = document.getElementById('ctxmenu');
+function showCtx(e, nid) {
+  ctxTarget=nid; S.selected=new Set([nid]); render();
+  ctxMenu.style.display='block';
+  ctxMenu.style.left=e.clientX+'px'; ctxMenu.style.top=e.clientY+'px';
+}
+function hideCtx() { ctxMenu.style.display='none'; }
+function ctxEdit()      { hideCtx(); startEdit(ctxTarget); }
+function ctxDelete()    { hideCtx(); deleteSelected(); }
+function ctxAddChild()  {
+  hideCtx();
+  const p = S.nodes.find(n=>n.id===ctxTarget);
+  if (!p) return;
+  pushUndo();
+  const cid = mkNode(p.x+200, p.y+60, 'New Node');
+  mkEdge(ctxTarget, cid);
+  S.selected=new Set([cid]); render(); startEdit(cid);
+}
+function ctxDuplicate() {
+  hideCtx();
+  const src = S.nodes.find(n=>n.id===ctxTarget);
+  if (!src) return;
+  pushUndo();
+  const id = mkNode(src.x+30, src.y+30, src.text, src.shape, src.color);
+  S.selected=new Set([id]); render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SELECTION / DELETE
+// ═══════════════════════════════════════════════════════════════
+function selectEdge(eid, e) {
+  if (!e.shiftKey) S.selected=new Set([eid]);
+  else S.selected.add(eid);
+  render();
+}
+function deleteSelected() {
+  if (!S.selected.size) return;
+  pushUndo();
+  const nids = new Set([...S.selected].filter(id=>S.nodes.find(n=>n.id===id)));
+  S.nodes = S.nodes.filter(n=>!nids.has(n.id));
+  S.edges = S.edges.filter(e=>!S.selected.has(e.id)&&!nids.has(e.from)&&!nids.has(e.to));
+  S.selected=new Set(); render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AUTO LAYOUT
+// ═══════════════════════════════════════════════════════════════
+function autoLayout() {
+  if (!S.nodes.length) return;
+  pushUndo();
+  S.mode==='mindmap' ? layoutMindMap() : layoutFlowchart();
+  render();
+}
+
+function layoutMindMap() {
+  if (!S.nodes.length) return;
+  // Find root (no incoming edges)
+  const hasIn = new Set(S.edges.map(e=>e.to));
+  const roots = S.nodes.filter(n=>!hasIn.has(n.id));
+  const root  = roots.length ? roots[0] : S.nodes[0];
+
+  // Build children map
+  const children = {};
+  S.nodes.forEach(n=>children[n.id]=[]);
+  S.edges.forEach(e=>{ if(children[e.from]) children[e.from].push(e.to); });
+
+  // MindMeister-style: root center, left/right split
+  const kids = children[root.id]||[];
+  const left  = kids.filter((_,i)=>i%2===0);
+  const right = kids.filter((_,i)=>i%2!==0);
+
+  root.x=0; root.y=0;
+  const visited = new Set([root.id]);
+
+  function placeSubtree(nid, x, y, dir, depth) {
+    if (visited.has(nid)) return 0;
+    visited.add(nid);
+    const n = S.nodes.find(n=>n.id===nid);
+    if (!n) return 0;
+    n.x=x; n.y=y;
+    const cs = (children[nid]||[]).filter(c=>!visited.has(c));
+    if (!cs.length) return 120;
+    const gap=110, xStep=dir*200;
+    let totalH = (cs.length-1)*gap;
+    let startY = y - totalH/2;
+    let maxH = 0;
+    cs.forEach(cid=>{
+      const h = placeSubtree(cid, x+xStep, startY, dir, depth+1);
+      startY+=Math.max(h,gap);
+      maxH+=Math.max(h,gap);
+    });
+    return Math.max(maxH, 120);
+  }
+
+  const lGap=110, lStart=-((left.length-1)*lGap)/2;
+  left.forEach((cid,i)=>placeSubtree(cid,-220,lStart+i*lGap,-1,1));
+  const rStart=-((right.length-1)*lGap)/2;
+  right.forEach((cid,i)=>placeSubtree(cid,220,rStart+i*lGap,1,1));
+
+  // Orphans
+  let oi=0;
+  S.nodes.filter(n=>!visited.has(n.id)).forEach(n=>{
+    n.x=(oi%4)*200-300; n.y=Math.floor(oi/4)*120+400; oi++;
+  });
+}
+
+function layoutFlowchart() {
+  const hasIn = new Set(S.edges.map(e=>e.to));
+  const roots = S.nodes.filter(n=>!hasIn.has(n.id));
+  if (!roots.length) { layoutMindMap(); return; }
+
+  const layers = {};
+  const nodeLayer = {};
+  const visited = new Set();
+  const queue = roots.map(r=>({id:r.id,layer:0}));
+  while (queue.length) {
+    const {id,layer} = queue.shift();
+    if (visited.has(id)) continue;
+    visited.add(id); nodeLayer[id]=layer;
+    if (!layers[layer]) layers[layer]=[];
+    layers[layer].push(id);
+    S.edges.filter(e=>e.from===id).forEach(e=>{
+      if (!visited.has(e.to)) queue.push({id:e.to,layer:layer+1});
+    });
+  }
+
+  const xGap=200, yGap=130;
+  Object.entries(layers).forEach(([li,ids])=>{
+    const totalW=(ids.length-1)*xGap;
+    ids.forEach((id,i)=>{
+      const n=S.nodes.find(n=>n.id===id);
+      if(n){n.x=i*xGap-totalW/2; n.y=parseInt(li)*yGap;}
+    });
+  });
+
+  let oi=0;
+  S.nodes.filter(n=>!visited.has(n.id)).forEach(n=>{
+    n.x=(oi%4)*200-300; n.y=Object.keys(layers).length*yGap+100; oi++;
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ZOOM / PAN
+// ═══════════════════════════════════════════════════════════════
+function zoomIn()    { S.zoom=Math.min(S.zoom*1.2,6); applyVP(); updateStatus(); }
+function zoomOut()   { S.zoom=Math.max(S.zoom/1.2,0.1); applyVP(); updateStatus(); }
+function resetZoom() { S.zoom=1; centerView(); }
+function centerView(){
+  const r=cWrap.getBoundingClientRect();
+  S.panX=r.width/2; S.panY=r.height/2;
+  applyVP(); updateStatus();
+}
+function fitView() {
+  if (!S.nodes.length) { centerView(); return; }
+  const xs=S.nodes.map(n=>n.x), ys=S.nodes.map(n=>n.y);
+  const minX=Math.min(...xs)-100, maxX=Math.max(...xs)+100;
+  const minY=Math.min(...ys)-100, maxY=Math.max(...ys)+100;
+  const r=cWrap.getBoundingClientRect();
+  const zx=r.width/(maxX-minX), zy=r.height/(maxY-minY);
+  S.zoom=Math.min(Math.min(zx,zy),2);
+  S.panX=r.width/2-((minX+maxX)/2)*S.zoom;
+  S.panY=r.height/2-((minY+maxY)/2)*S.zoom;
+  applyVP(); updateStatus();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MODE / TOOL / STYLE
+// ═══════════════════════════════════════════════════════════════
+function setMode(m) {
+  S.mode=m;
+  document.getElementById('btn-mm').classList.toggle('active',m==='mindmap');
+  document.getElementById('btn-fc').classList.toggle('active',m==='flowchart');
+  document.getElementById('sidebar-flowchart').style.display = m==='flowchart'?'':'none';
+  if (m==='mindmap') { S.curShape='pill'; highlightShape('pill'); }
+  else               { S.curShape='rect'; highlightShape('rect'); }
+}
+
+function setTool(t) {
+  S.tool=t;
+  document.getElementById('tool-select').classList.toggle('active',t==='select');
+  document.getElementById('tool-connect').classList.toggle('active',t==='connect');
+  svg.style.cursor = t==='connect'?'crosshair':'default';
+  document.getElementById('sb-hint').textContent = t==='connect'
+    ? 'Drag from one node to another to connect · Click canvas to cancel'
+    : 'Double-click canvas to add · Drag nodes to move · Space+drag to pan · Scroll to zoom';
+}
+
+function setEdgeStyle(s) {
+  S.curEdgeStyle=s;
+  ['curved','straight','elbow'].forEach(id=>{
+    document.getElementById('eb-'+id).classList.toggle('active',id===s);
+  });
+  // Apply to selected edges
+  const selEdges = S.edges.filter(e=>S.selected.has(e.id));
+  if (selEdges.length) { pushUndo(); selEdges.forEach(e=>e.style=s); render(); }
+}
+
+function highlightShape(sid) {
+  document.querySelectorAll('.sh-btn').forEach(b=>{
+    b.classList.toggle('active',b.dataset.shape===sid);
+  });
+}
+function setShape(sid) {
+  S.curShape=sid; highlightShape(sid);
+  const selNodes = S.nodes.filter(n=>S.selected.has(n.id));
+  if (selNodes.length) { pushUndo(); selNodes.forEach(n=>n.shape=sid); render(); }
+}
+function setColor(c) {
+  S.curColor=c;
+  document.querySelectorAll('.cs').forEach(sw=>{
+    sw.classList.toggle('active',sw.dataset.color===c);
+  });
+  const selNodes = S.nodes.filter(n=>S.selected.has(n.id));
+  if (selNodes.length) { pushUndo(); selNodes.forEach(n=>n.color=c); render(); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SIDEBAR BUILDERS
+// ═══════════════════════════════════════════════════════════════
+function buildSidebar() {
+  const sg = document.getElementById('shape-grid');
+  SHAPES.forEach(sh=>{
+    const btn = document.createElement('button');
+    btn.className='sh-btn'+(sh.id===S.curShape?' active':'');
+    btn.dataset.shape=sh.id;
+    btn.innerHTML=`<svg viewBox="-22 -14 44 28" xmlns="http://www.w3.org/2000/svg">${sh.path}</svg>${sh.label}`;
+    btn.onclick=()=>setShape(sh.id);
+    sg.appendChild(btn);
+  });
+
+  const cg = document.getElementById('color-grid');
+  PALETTE.forEach(c=>{
+    const sw = document.createElement('div');
+    sw.className='cs'+(c===S.curColor?' active':'');
+    sw.style.background=c;
+    sw.dataset.color=c;
+    if(c==='#ffffff'||c==='#ecf0f1') sw.style.border='2px solid #ccc';
+    sw.title=c;
+    sw.onclick=()=>setColor(c);
+    cg.appendChild(sw);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SAVE / LOAD / EXPORT
+// ═══════════════════════════════════════════════════════════════
+function saveDiagram() {
+  const d = {v:1, mode:S.mode, nodes:S.nodes, edges:S.edges, nextId:S.nextId};
+  const blob = new Blob([JSON.stringify(d,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='diagram.mindflow.json'; a.click();
+}
+function loadDiagram() {
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json';
+  inp.onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=ev=>{
+      try {
+        const d=JSON.parse(ev.target.result);
+        pushUndo();
+        S.nodes=d.nodes||[]; S.edges=d.edges||[]; S.nextId=d.nextId||1;
+        if(d.mode) setMode(d.mode);
+        S.selected=new Set(); render(); fitView();
+      } catch(err){alert('Could not load: '+err.message);}
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function newDiagram() {
+  if(S.nodes.length&&!confirm('Start fresh? Unsaved changes will be lost.')) return;
+  pushUndo();
+  S.nodes=[]; S.edges=[]; S.nextId=1; S.selected=new Set();
+  render(); centerView();
+}
+function exportPNG() {
+  // Fit before export
+  const origZ=S.zoom, origX=S.panX, origY=S.panY;
+  fitView();
+  applyVP();
+  requestAnimationFrame(()=>{
+    const svgEl=document.getElementById('canvas');
+    const r=cWrap.getBoundingClientRect();
+    const ser=new XMLSerializer();
+    let src=ser.serializeToString(svgEl);
+    // Embed basic font info
+    src=src.replace(/(<svg[^>]*)>/,'$1 xmlns="http://www.w3.org/2000/svg">');
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas');
+      c.width=r.width*2; c.height=r.height*2;
+      const ctx=c.getContext('2d');
+      ctx.fillStyle='#f8f9fa'; ctx.fillRect(0,0,c.width,c.height);
+      ctx.scale(2,2); ctx.drawImage(img,0,0);
+      const a=document.createElement('a');
+      a.download='diagram.png'; a.href=c.toDataURL('image/png'); a.click();
+      // Restore view
+      S.zoom=origZ; S.panX=origX; S.panY=origY; applyVP();
+    };
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(src);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATUS
+// ═══════════════════════════════════════════════════════════════
+function updateStatus() {
+  document.getElementById('sb-nodes').textContent=`Nodes: ${S.nodes.length}`;
+  document.getElementById('sb-edges').textContent=`Edges: ${S.edges.length}`;
+  document.getElementById('sb-zoom').textContent=`Zoom: ${Math.round(S.zoom*100)}%`;
+  document.getElementById('zoom-label').textContent=`${Math.round(S.zoom*100)}%`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// KEYBOARD
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT') return;
+  if (e.code==='Space'&&!spaceDown) { spaceDown=true; svg.style.cursor='grab'; }
+  if (e.key==='Delete'||e.key==='Backspace') { e.preventDefault(); deleteSelected(); }
+  if ((e.metaKey||e.ctrlKey)&&e.key==='z') { e.preventDefault(); undo(); }
+  if ((e.metaKey||e.ctrlKey)&&(e.key==='y'||(e.shiftKey&&e.key==='z'))) { e.preventDefault(); redo(); }
+  if ((e.metaKey||e.ctrlKey)&&e.key==='a') { e.preventDefault(); S.selected=new Set([...S.nodes.map(n=>n.id),...S.edges.map(e=>e.id)]); render(); }
+  if ((e.metaKey||e.ctrlKey)&&e.key==='s') { e.preventDefault(); saveDiagram(); }
+  if ((e.metaKey||e.ctrlKey)&&e.key==='=') { e.preventDefault(); zoomIn(); }
+  if ((e.metaKey||e.ctrlKey)&&e.key==='-') { e.preventDefault(); zoomOut(); }
+  if ((e.metaKey||e.ctrlKey)&&e.key==='0') { e.preventDefault(); resetZoom(); }
+  if (e.key==='v'&&!(e.metaKey||e.ctrlKey)) setTool('select');
+  if (e.key==='c'&&!(e.metaKey||e.ctrlKey)) setTool('connect');
+  if (e.key==='l'&&!(e.metaKey||e.ctrlKey)) autoLayout();
+  if (e.key==='f'&&!(e.metaKey||e.ctrlKey)) fitView();
+  if (e.key==='Escape') { S.selected=new Set(); setTool('select'); render(); }
+  if (e.key==='F2') {
+    const sel=[...S.selected].filter(id=>S.nodes.find(n=>n.id===id));
+    if(sel.length===1) startEdit(sel[0]);
+  }
+  // Tab = add child to selected node (mind map)
+  if (e.key==='Tab') {
+    e.preventDefault();
+    const sel=[...S.selected].filter(id=>S.nodes.find(n=>n.id===id));
+    if(sel.length===1) {
+      const p=S.nodes.find(n=>n.id===sel[0]);
+      pushUndo();
+      const cid=mkNode(p.x+200,p.y+60,'New Node');
+      mkEdge(p.id,cid);
+      S.selected=new Set([cid]); render(); startEdit(cid);
+    }
+  }
+  // Enter = add sibling
+  if (e.key==='Enter') {
+    const sel=[...S.selected].filter(id=>S.nodes.find(n=>n.id===id));
+    if(sel.length===1) {
+      const p=S.nodes.find(n=>n.id===sel[0]);
+      const parentEdge=S.edges.find(e=>e.to===p.id);
+      pushUndo();
+      const sid=mkNode(p.x,p.y+80,'New Node');
+      if(parentEdge) mkEdge(parentEdge.from,sid);
+      S.selected=new Set([sid]); render(); startEdit(sid);
+    }
+  }
+});
+document.addEventListener('keyup', e=>{
+  if(e.code==='Space'){spaceDown=false; svg.style.cursor=S.tool==='connect'?'crosshair':'default';}
+});
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+function init() {
+  initMarkers();
+  buildSidebar();
+
+  // Sample mind map
+  const r  = mkNode(0,   0,   'Main Topic',   'pill', '#5b57d1');
+  const c1 = mkNode(-240,-110, 'Idea One',     'pill', '#e85d75');
+  const c2 = mkNode(-240,  0,  'Idea Two',     'pill', '#f5a623');
+  const c3 = mkNode(-240, 110, 'Idea Three',   'pill', '#27ae60');
+  const c4 = mkNode( 240,-80,  'Idea Four',    'pill', '#2980b9');
+  const c5 = mkNode( 240, 80,  'Idea Five',    'pill', '#8e44ad');
+  mkEdge(r,c1); mkEdge(r,c2); mkEdge(r,c3); mkEdge(r,c4); mkEdge(r,c5);
+
+  render();
+  // Give DOM time to measure before centering
+  requestAnimationFrame(()=>{ centerView(); });
+}
+
+init();
+</script>
+</body>
+</html>
